@@ -1,0 +1,11 @@
+{
+  "name": "Royer Voz",
+  "short_name": "Royer Voz",
+  "description": "Convierte texto en audio y guarda tus voces.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b1427",
+  "theme_color": "#101d36",
+  "lang": "es",
+  "icons": []
+}
