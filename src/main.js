@@ -10,7 +10,9 @@ const progressWrap = $('progress-wrap');
 const progressBar = $('progress-bar');
 const audioPlayer = $('audio-player');
 const audioPanel = $('audio-panel');
-let voiceCatalog = {};
+
+let voiceCatalog = [];
+let voiceById = new Map();
 let storedVoices = [];
 let currentBlob = null;
 let currentUrl = null;
@@ -19,57 +21,79 @@ function status(message, type = '') {
   statusEl.textContent = message;
   statusEl.className = 'status ' + type;
 }
-function selectedVoice() { return voiceSelect.value; }
-function voiceLabel(id, data) {
-  if (typeof data === 'string') return data;
-  return data?.name || data?.displayName || data?.label || id.replaceAll('_',' ').replaceAll('-',' ');
+
+function selectedVoice() {
+  return voiceSelect.value;
 }
-function isSpanish(id) {
-  return /^(es|es_)/i.test(id) || /spanish|español/i.test(voiceLabel(id, voiceCatalog[id]));
+
+function voiceLabel(voice) {
+  const language = voice.language?.name_english || voice.language?.name_native || 'Español';
+  const region = voice.language?.country_english || voice.language?.region || '';
+  return [voice.name || voice.key, language, region, voice.quality].filter(Boolean).join(' · ');
 }
+
+function isSpanish(voice) {
+  const code = String(voice.language?.code || voice.key || '').toLowerCase();
+  const name = String(voice.language?.name_english || voice.language?.name_native || '').toLowerCase();
+  return code.startsWith('es') || name.includes('spanish') || name.includes('español');
+}
+
 function refreshModelState() {
   const id = selectedVoice();
   const ready = storedVoices.includes(id);
   $('model-title').textContent = ready ? 'Voz descargada' : 'Motor de voz';
-  $('model-status').textContent = ready ? 'Este paquete está guardado en el dispositivo.' : 'Descarga esta voz una vez con internet para usarla después sin conexión.';
+  $('model-status').textContent = ready
+    ? 'Este paquete está guardado en el dispositivo.'
+    : 'Descarga esta voz una vez con internet para usarla después sin conexión.';
   downloadButton.textContent = ready ? 'Voz lista' : 'Descargar voz';
   downloadButton.disabled = !id || ready;
   generateButton.disabled = !id || !ready || !textInput.value.trim();
 }
+
 async function loadVoices() {
   try {
     status('Consultando el catálogo de voces…');
-    voiceCatalog = await tts.voices();
-    storedVoices = await tts.stored();
-    const ids = Object.keys(voiceCatalog || {});
-    const spanish = ids.filter(isSpanish);
+    const [catalog, stored] = await Promise.all([tts.voices(), tts.stored()]);
+    voiceCatalog = Array.isArray(catalog) ? catalog : Object.values(catalog || {});
+    storedVoices = Array.isArray(stored) ? stored : [];
+    const spanish = voiceCatalog.filter(isSpanish);
+    voiceById = new Map(spanish.map(voice => [voice.key, voice]));
     voiceSelect.innerHTML = '';
-    if (!spanish.length) throw new Error('No se encontraron voces en español en el catálogo. No se seleccionará otra lengua automáticamente.');
-    for (const id of spanish) {
+
+    if (!spanish.length) {
+      const allCodes = voiceCatalog.slice(0, 12).map(v => v.key || 'sin código').join(', ');
+      throw new Error('El catálogo respondió, pero no contiene voces españolas reconocibles. Voces recibidas: ' + voiceCatalog.length + '.');
+    }
+
+    for (const voice of spanish) {
       const option = document.createElement('option');
-      option.value = id;
-      option.textContent = voiceLabel(id, voiceCatalog[id]);
+      option.value = voice.key;
+      option.textContent = voiceLabel(voice);
       voiceSelect.append(option);
     }
+
     voiceSelect.disabled = false;
-    status('Voces en español disponibles. Selecciona una y descarga su paquete.', 'success');
+    status('Se encontraron ' + spanish.length + ' voces en español. Selecciona una para descargarla.', 'success');
     refreshModelState();
   } catch (error) {
     status('No se pudo cargar el catálogo: ' + error.message, 'error');
     $('model-status').textContent = 'No se pudo consultar el catálogo de voces.';
   }
 }
+
 voiceSelect.addEventListener('change', refreshModelState);
 textInput.addEventListener('input', () => {
   $('char-count').textContent = textInput.value.length + ' / 5000';
   refreshModelState();
 });
+
 $('clear-text').addEventListener('click', () => {
   textInput.value = '';
   $('char-count').textContent = '0 / 5000';
   refreshModelState();
   textInput.focus();
 });
+
 downloadButton.addEventListener('click', async () => {
   const id = selectedVoice();
   if (!id) return;
@@ -94,6 +118,7 @@ downloadButton.addEventListener('click', async () => {
     downloadButton.disabled = false;
   }
 });
+
 generateButton.addEventListener('click', async () => {
   const text = textInput.value.trim();
   const id = selectedVoice();
@@ -114,6 +139,7 @@ generateButton.addEventListener('click', async () => {
     refreshModelState();
   }
 });
+
 $('save-audio').addEventListener('click', () => {
   if (!currentBlob) return;
   const link = document.createElement('a');
@@ -123,15 +149,23 @@ $('save-audio').addEventListener('click', () => {
   link.click();
   link.remove();
 });
+
 $('share-audio').addEventListener('click', async () => {
   if (!currentBlob) return;
   const file = new File([currentBlob], 'royer-voz.wav', { type: 'audio/wav' });
   try {
-    if (navigator.canShare?.({ files: [file] }) && navigator.share) await navigator.share({ files: [file], title: 'Audio creado con Royer Voz' });
-    else status('Tu navegador no permite compartir el archivo directamente. Primero pulsa “Guardar audio WAV”.', 'error');
+    if (navigator.canShare?.({ files: [file] }) && navigator.share) {
+      await navigator.share({ files: [file], title: 'Audio creado con Royer Voz' });
+    } else {
+      status('Tu navegador no permite compartir el archivo directamente. Primero pulsa “Guardar audio WAV”.', 'error');
+    }
   } catch (error) {
     if (error.name !== 'AbortError') status('No se pudo compartir: ' + error.message, 'error');
   }
 });
-if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+}
+
 loadVoices();
