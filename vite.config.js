@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite';
 export default defineConfig({
-  base: '/',
+  base: '/Royer-voz/',
   server: {
     headers: {
       'Cross-Origin-Opener-Policy': 'same-origin',
