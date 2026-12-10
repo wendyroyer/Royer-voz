@@ -52,20 +52,33 @@ function refreshModelState() {
 
 async function loadVoices() {
   try {
-    status('Consultando el catálogo de voces…');
-    const [catalog, stored] = await Promise.all([tts.voices(), tts.stored()]);
-    voiceCatalog = Array.isArray(catalog) ? catalog : Object.values(catalog || {});
-    storedVoices = Array.isArray(stored) ? stored : [];
-    const spanish = voiceCatalog.filter(isSpanish);
-    voiceById = new Map(spanish.map(voice => [voice.key, voice]));
-    voiceSelect.innerHTML = '';
+    status('Cargando voces españolas disponibles…');
 
-    if (!spanish.length) {
-      const allCodes = voiceCatalog.slice(0, 12).map(v => v.key || 'sin código').join(', ');
-      throw new Error('El catálogo respondió, pero no contiene voces españolas reconocibles. Voces recibidas: ' + voiceCatalog.length + '.');
+    // Catálogo local: evita depender de una consulta remota que puede quedar esperando.
+    voiceCatalog = [
+      { key: 'es_ES-carlfm-x_low', name: 'carlfm', language: { code: 'es_ES', name_english: 'Spanish', name_native: 'Español', country_english: 'España' }, quality: 'x_low' },
+      { key: 'es_ES-davefx-medium', name: 'davefx', language: { code: 'es_ES', name_english: 'Spanish', name_native: 'Español', country_english: 'España' }, quality: 'medium' },
+      { key: 'es_ES-mls_10246-low', name: 'mls_10246', language: { code: 'es_ES', name_english: 'Spanish', name_native: 'Español', country_english: 'España' }, quality: 'low' },
+      { key: 'es_ES-mls_9972-low', name: 'mls_9972', language: { code: 'es_ES', name_english: 'Spanish', name_native: 'Español', country_english: 'España' }, quality: 'low' },
+      { key: 'es_ES-sharvard-medium', name: 'sharvard', language: { code: 'es_ES', name_english: 'Spanish', name_native: 'Español', country_english: 'España' }, quality: 'medium' },
+      { key: 'es_MX-ald-medium', name: 'ald', language: { code: 'es_MX', name_english: 'Spanish', name_native: 'Español', country_english: 'México' }, quality: 'medium' },
+      { key: 'es_MX-claude-high', name: 'claude', language: { code: 'es_MX', name_english: 'Spanish', name_native: 'Español', country_english: 'México' }, quality: 'high' }
+    ];
+
+    try {
+      const stored = await Promise.race([
+        tts.stored(),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('Tiempo de espera')), 8000))
+      ]);
+      storedVoices = Array.isArray(stored) ? stored : [];
+    } catch {
+      storedVoices = [];
     }
 
-    for (const voice of spanish) {
+    voiceById = new Map(voiceCatalog.map(voice => [voice.key, voice]));
+    voiceSelect.innerHTML = '';
+
+    for (const voice of voiceCatalog) {
       const option = document.createElement('option');
       option.value = voice.key;
       option.textContent = voiceLabel(voice);
@@ -73,14 +86,13 @@ async function loadVoices() {
     }
 
     voiceSelect.disabled = false;
-    status('Se encontraron ' + spanish.length + ' voces en español. Selecciona una para descargarla.', 'success');
+    status('Hay ' + voiceCatalog.length + ' voces españolas disponibles. Selecciona una para descargarla.', 'success');
     refreshModelState();
   } catch (error) {
-    status('No se pudo cargar el catálogo: ' + error.message, 'error');
-    $('model-status').textContent = 'No se pudo consultar el catálogo de voces.';
+    status('No se pudieron preparar las voces: ' + error.message, 'error');
+    $('model-status').textContent = 'No se pudo preparar el catálogo de voces.';
   }
 }
-
 voiceSelect.addEventListener('change', refreshModelState);
 textInput.addEventListener('input', () => {
   $('char-count').textContent = textInput.value.length + ' / 5000';
