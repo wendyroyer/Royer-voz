@@ -1,4 +1,4 @@
-const CACHE = 'royer-voz-shell-v4';
+const CACHE = 'royer-voz-shell-v5';
 const CORE = ['/Royer-voz/', '/Royer-voz/index.html', '/Royer-voz/manifest.webmanifest'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE)));
