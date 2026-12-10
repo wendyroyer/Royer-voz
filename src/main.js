@@ -22,6 +22,25 @@ function status(message, type = '') {
   statusEl.className = 'status ' + type;
 }
 
+const fileReader = new tts.CachedFileReader({
+  progress: (progress) => {
+    if (progress?.total) {
+      const percent = Math.max(0, Math.min(100, progress.loaded / progress.total * 100));
+      progressBar.style.width = percent.toFixed(1) + '%';
+      status('Descargando voz: ' + Math.round(percent) + '%');
+    }
+  }
+});
+
+async function readStoredVoices() {
+  try {
+    const stored = await fileReader.list();
+    return Array.isArray(stored) ? stored : [];
+  } catch {
+    return [];
+  }
+}
+
 function selectedVoice() {
   return voiceSelect.value;
 }
@@ -65,15 +84,7 @@ async function loadVoices() {
       { key: 'es_MX-claude-high', name: 'claude', language: { code: 'es_MX', name_english: 'Spanish', name_native: 'Español', country_english: 'México' }, quality: 'high' }
     ];
 
-    try {
-      const stored = await Promise.race([
-        tts.stored(),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('Tiempo de espera')), 8000))
-      ]);
-      storedVoices = Array.isArray(stored) ? stored : [];
-    } catch {
-      storedVoices = [];
-    }
+    storedVoices = await readStoredVoices();
 
     voiceById = new Map(voiceCatalog.map(voice => [voice.key, voice]));
     voiceSelect.innerHTML = '';
@@ -114,14 +125,14 @@ downloadButton.addEventListener('click', async () => {
   progressBar.style.width = '0%';
   status('Descargando el paquete de voz. Mantén esta pantalla abierta…');
   try {
-    await tts.download(id, (progress) => {
-      if (progress?.total) {
-        const percent = Math.max(0, Math.min(100, progress.loaded / progress.total * 100));
-        progressBar.style.width = percent.toFixed(1) + '%';
-        status('Descargando voz: ' + Math.round(percent) + '%');
-      }
-    });
-    storedVoices = await tts.stored();
+    // Esta versión de la biblioteca expone CachedFileReader, no tts.download/stored.
+    // Cargar ambos archivos fuerza la descarga y el guardado en el almacenamiento local.
+    await fileReader.loadVoice(id, true);
+    await fileReader.loadVoice(id);
+    storedVoices = await readStoredVoices();
+    if (!storedVoices.includes(id)) {
+      throw new Error('El navegador descargó la voz, pero no pudo confirmarla en el almacenamiento local.');
+    }
     progressBar.style.width = '100%';
     status('Voz descargada y guardada. Ya puedes generar audio.', 'success');
     refreshModelState();
