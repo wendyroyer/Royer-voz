@@ -24,7 +24,9 @@ function voiceLabel(id, data) {
   if (typeof data === 'string') return data;
   return data?.name || data?.displayName || data?.label || id.replaceAll('_',' ').replaceAll('-',' ');
 }
-function isSpanish(id) { return /^(es|es_)/i.test(id) || /spanish|español/i.test(voiceLabel(id, voiceCatalog[id])); }
+function isSpanish(id) {
+  return /^(es|es_)/i.test(id) || /spanish|español/i.test(voiceLabel(id, voiceCatalog[id]));
+}
 function refreshModelState() {
   const id = selectedVoice();
   const ready = storedVoices.includes(id);
@@ -41,18 +43,16 @@ async function loadVoices() {
     storedVoices = await tts.stored();
     const ids = Object.keys(voiceCatalog || {});
     const spanish = ids.filter(isSpanish);
-    const options = spanish.length ? spanish : ids;
     voiceSelect.innerHTML = '';
-    if (!options.length) throw new Error('El catálogo no devolvió voces. Comprueba tu conexión e inténtalo de nuevo.');
-    for (const id of options) {
+    if (!spanish.length) throw new Error('No se encontraron voces en español en el catálogo. No se seleccionará otra lengua automáticamente.');
+    for (const id of spanish) {
       const option = document.createElement('option');
       option.value = id;
       option.textContent = voiceLabel(id, voiceCatalog[id]);
       voiceSelect.append(option);
     }
     voiceSelect.disabled = false;
-    if (!spanish.length) status('No se detectaron voces españolas en el catálogo. Se muestran las voces disponibles.', 'error');
-    else status('Voces disponibles. Selecciona una y descarga su paquete.', 'success');
+    status('Voces en español disponibles. Selecciona una y descarga su paquete.', 'success');
     refreshModelState();
   } catch (error) {
     status('No se pudo cargar el catálogo: ' + error.message, 'error');
@@ -101,7 +101,7 @@ generateButton.addEventListener('click', async () => {
   generateButton.disabled = true;
   status('Generando audio en este dispositivo…');
   try {
-    const wav = await tts.predict({ text, voiceId: id, speed: Number($('speed-select').value) });
+    const wav = await tts.predict({ text, voiceId: id });
     currentBlob = wav instanceof Blob ? wav : new Blob([wav], { type: 'audio/wav' });
     if (currentUrl) URL.revokeObjectURL(currentUrl);
     currentUrl = URL.createObjectURL(currentBlob);
