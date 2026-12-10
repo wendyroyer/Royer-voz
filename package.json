@@ -9,7 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@jtsage/piper-tts-web": "^1.0.0",
+    "@jtsage/piper-tts-web": "^1.2.0",
     "onnxruntime-web": "^1.22.0"
   },
   "devDependencies": {
