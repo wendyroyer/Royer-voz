@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101d36">
+  <meta name="description" content="Royer Voz: convierte texto en audio y guárdalo en tu dispositivo.">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/src/style.css">
+  <title>Royer Voz</title>
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <div class="brand-mark" aria-hidden="true">RV</div>
+      <div><p class="eyebrow">TU ESTUDIO DE VOZ</p><h1>Royer <span>Voz</span></h1></div>
+      <span class="offline-pill">LOCAL</span>
+    </header>
+
+    <section class="intro">
+      <p class="eyebrow">TEXTO A AUDIO</p>
+      <h2>Tu texto.<br><span>Tu voz.</span></h2>
+      <p class="muted">Escribe, genera y guarda tu audio para escucharlo cuando quieras.</p>
+    </section>
+
+    <section class="panel">
+      <label for="text-input">Texto que deseas convertir</label>
+      <textarea id="text-input" maxlength="5000" placeholder="Escribe o pega aquí tu texto..." spellcheck="true"></textarea>
+      <div class="text-meta"><span id="char-count">0 / 5000</span><button id="clear-text" class="text-button" type="button">Borrar texto</button></div>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="voice-select">Voz</label>
+          <select id="voice-select" disabled><option>Buscando voces disponibles…</option></select>
+        </div>
+        <div class="field speed-field">
+          <label for="speed-select">Velocidad</label>
+          <select id="speed-select">
+            <option value="0.85">Lenta</option>
+            <option value="1" selected>Normal</option>
+            <option value="1.15">Rápida</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="model-row">
+        <div><strong id="model-title">Motor de voz</strong><p id="model-status" class="muted small">Revisa las voces disponibles para descargar el paquete.</p></div>
+        <button id="download-model" class="button secondary" type="button" disabled>Descargar voz</button>
+      </div>
+      <div class="progress-track" id="progress-wrap" hidden><div id="progress-bar"></div></div>
+      <p id="status" class="status" role="status" aria-live="polite">Preparando la aplicación…</p>
+
+      <button id="generate" class="button primary" type="button" disabled>Generar audio</button>
+    </section>
+
+    <section class="panel audio-panel" id="audio-panel" hidden>
+      <div class="audio-heading"><div><p class="eyebrow">TU CREACIÓN</p><h3>Audio generado</h3></div><span class="audio-icon">♫</span></div>
+      <audio id="audio-player" controls></audio>
+      <div class="audio-actions">
+        <button id="save-audio" class="button primary" type="button">Guardar audio WAV</button>
+        <button id="share-audio" class="button secondary" type="button">Compartir</button>
+      </div>
+      <p class="muted small">El archivo WAV se puede reproducir sin conexión después de guardarlo.</p>
+    </section>
+
+    <footer><span>ROYER VOZ</span><span>Hecho para crear y aprender.</span></footer>
+  </main>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
