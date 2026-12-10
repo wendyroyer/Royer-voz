@@ -51,29 +51,12 @@ function voiceLabel(voice) {
   return [voice.name || voice.key, language, region, voice.quality].filter(Boolean).join(' · ');
 }
 
-function isSpanish(voice) {
-  const code = String(voice.language?.code || voice.key || '').toLowerCase();
-  const name = String(voice.language?.name_english || voice.language?.name_native || '').toLowerCase();
-  return code.startsWith('es') || name.includes('spanish') || name.includes('español');
-}
-
-function refreshModelState() {
-  const id = selectedVoice();
-  const ready = storedVoices.includes(id);
-  $('model-title').textContent = ready ? 'Voz descargada' : 'Motor de voz';
-  $('model-status').textContent = ready
-    ? 'Este paquete está guardado en el dispositivo.'
-    : 'Descarga esta voz una vez con internet para usarla después sin conexión.';
-  downloadButton.textContent = ready ? 'Voz lista' : 'Descargar voz';
-  downloadButton.disabled = !id || ready;
-  generateButton.disabled = !id || !ready || !textInput.value.trim();
-}
-
 async function loadVoices() {
   try {
-    status('Cargando voces españolas disponibles…');
+    status('Cargando catálogo multilingüe…');
 
-    // Catálogo local: evita depender de una consulta remota que puede quedar esperando.
+    // Catálogo local verificado contra los modelos publicados de Piper.
+    // Se conservan las siete voces españolas que ya funcionan.
     voiceCatalog = [
       { key: 'es_ES-carlfm-x_low', name: 'carlfm', language: { code: 'es_ES', name_english: 'Spanish', name_native: 'Español', country_english: 'España' }, quality: 'x_low' },
       { key: 'es_ES-davefx-medium', name: 'davefx', language: { code: 'es_ES', name_english: 'Spanish', name_native: 'Español', country_english: 'España' }, quality: 'medium' },
@@ -81,11 +64,22 @@ async function loadVoices() {
       { key: 'es_ES-mls_9972-low', name: 'mls_9972', language: { code: 'es_ES', name_english: 'Spanish', name_native: 'Español', country_english: 'España' }, quality: 'low' },
       { key: 'es_ES-sharvard-medium', name: 'sharvard', language: { code: 'es_ES', name_english: 'Spanish', name_native: 'Español', country_english: 'España' }, quality: 'medium' },
       { key: 'es_MX-ald-medium', name: 'ald', language: { code: 'es_MX', name_english: 'Spanish', name_native: 'Español', country_english: 'México' }, quality: 'medium' },
-      { key: 'es_MX-claude-high', name: 'claude', language: { code: 'es_MX', name_english: 'Spanish', name_native: 'Español', country_english: 'México' }, quality: 'high' }
+      { key: 'es_MX-claude-high', name: 'claude', language: { code: 'es_MX', name_english: 'Spanish', name_native: 'Español', country_english: 'México' }, quality: 'high' },
+
+      { key: 'en_US-lessac-medium', name: 'lessac', language: { code: 'en_US', name_english: 'English', name_native: 'English', country_english: 'Estados Unidos' }, quality: 'medium' },
+      { key: 'en_GB-alba-medium', name: 'alba', language: { code: 'en_GB', name_english: 'English', name_native: 'English', country_english: 'Reino Unido' }, quality: 'medium' },
+      { key: 'fr_FR-siwis-medium', name: 'siwis', language: { code: 'fr_FR', name_english: 'French', name_native: 'Français', country_english: 'Francia' }, quality: 'medium' },
+      { key: 'de_DE-thorsten-medium', name: 'thorsten', language: { code: 'de_DE', name_english: 'German', name_native: 'Deutsch', country_english: 'Alemania' }, quality: 'medium' },
+      { key: 'it_IT-paola-medium', name: 'paola', language: { code: 'it_IT', name_english: 'Italian', name_native: 'Italiano', country_english: 'Italia' }, quality: 'medium' },
+      { key: 'pt_BR-faber-medium', name: 'faber', language: { code: 'pt_BR', name_english: 'Portuguese', name_native: 'Português', country_english: 'Brasil' }, quality: 'medium' },
+      { key: 'pt_PT-tugão-medium', name: 'tugão', language: { code: 'pt_PT', name_english: 'Portuguese', name_native: 'Português', country_english: 'Portugal' }, quality: 'medium' },
+      { key: 'nl_NL-mls-medium', name: 'mls', language: { code: 'nl_NL', name_english: 'Dutch', name_native: 'Nederlands', country_english: 'Países Bajos' }, quality: 'medium' },
+      { key: 'ar_JO-kareem-medium', name: 'kareem', language: { code: 'ar_JO', name_english: 'Arabic', name_native: 'العربية', country_english: 'Jordania' }, quality: 'medium' },
+      { key: 'zh_CN-huayan-medium', name: 'huayan', language: { code: 'zh_CN', name_english: 'Chinese', name_native: '简体中文', country_english: 'China' }, quality: 'medium' },
+      { key: 'ru_RU-denis-medium', name: 'denis', language: { code: 'ru_RU', name_english: 'Russian', name_native: 'Русский', country_english: 'Rusia' }, quality: 'medium' }
     ];
 
     storedVoices = await readStoredVoices();
-
     voiceById = new Map(voiceCatalog.map(voice => [voice.key, voice]));
     voiceSelect.innerHTML = '';
 
@@ -97,10 +91,10 @@ async function loadVoices() {
     }
 
     voiceSelect.disabled = false;
-    status('Hay ' + voiceCatalog.length + ' voces españolas disponibles. Selecciona una para descargarla.', 'success');
+    status('Hay ' + voiceCatalog.length + ' voces en varios idiomas. Selecciona una para descargarla.', 'success');
     refreshModelState();
   } catch (error) {
-    status('No se pudieron preparar las voces: ' + error.message, 'error');
+    status('No se pudo preparar el catálogo: ' + error.message, 'error');
     $('model-status').textContent = 'No se pudo preparar el catálogo de voces.';
   }
 }
