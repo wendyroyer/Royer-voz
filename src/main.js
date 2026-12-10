@@ -45,6 +45,21 @@ function selectedVoice() {
   return voiceSelect.value;
 }
 
+function refreshModelState() {
+  const id = selectedVoice();
+  const voice = voiceById.get(id);
+  const downloaded = storedVoices.includes(id);
+
+  $('model-title').textContent = voice ? 'Motor de voz · ' + voice.name : 'Motor de voz';
+  $('model-status').textContent = downloaded
+    ? 'Esta voz está descargada y lista para utilizarse en este dispositivo.'
+    : 'Descarga esta voz una vez para generar audio, incluso sin conexión.';
+
+  downloadButton.disabled = !id || downloaded;
+  downloadButton.textContent = downloaded ? 'Voz descargada' : 'Descargar voz';
+  generateButton.disabled = !id || !downloaded || !textInput.value.trim();
+}
+
 function voiceLabel(voice) {
   const language = voice.language?.name_english || voice.language?.name_native || 'Español';
   const region = voice.language?.country_english || voice.language?.region || '';
