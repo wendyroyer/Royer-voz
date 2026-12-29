@@ -40,7 +40,7 @@ app.http('voices', {
       });
       if (!response.ok) return json({ error: 'Azure rechazó la consulta del catálogo (HTTP ' + response.status + '). Revisa región y clave.' }, 502, request);
       const voices = await response.json();
-      return json({ voices });
+      return json({ voices }, 200, request);
     } catch (error) {
       return json({ error: error.message || 'No se pudo consultar Azure Speech.' }, 500, request);
     }
