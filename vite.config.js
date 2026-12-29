@@ -1,16 +1,9 @@
 import { defineConfig } from 'vite';
 export default defineConfig({
-  base: '/Royer-voz/',
+  base: './',
   server: {
-    headers: {
-      'Cross-Origin-Opener-Policy': 'same-origin',
-      'Cross-Origin-Embedder-Policy': 'require-corp'
-    }
-  },
-  preview: {
-    headers: {
-      'Cross-Origin-Opener-Policy': 'same-origin',
-      'Cross-Origin-Embedder-Policy': 'require-corp'
+    proxy: {
+      '/api': { target: 'http://localhost:7071', changeOrigin: true }
     }
   }
 });
