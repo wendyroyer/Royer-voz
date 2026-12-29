@@ -1,3 +1,3 @@
-// Optional: set the deployed Azure Functions base URL here for the hosted web app.
-// Keep this file free of secrets. Leave empty to use same-origin /api routes.
+// Sustituir por la URL HTTPS real del Worker de Cloudflare, sin /api al final.
+// No colocar aquí claves ni secretos.
 window.ROYER_API_BASE_URL = "";
