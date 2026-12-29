@@ -1,9 +1,9 @@
-name: Build Royer Voz Azure branch
+name: Build Royer Voz Cloudflare branch
 on:
   push:
-    branches: [azure-speech-rebuild]
+    branches: [azure-speech-rebuild, cloudflare-workers]
   pull_request:
-    branches: [main]
+    branches: [main, cloudflare-workers]
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,4 +17,5 @@ jobs:
           node-version: 22
       - run: npm install
       - run: node --check api/index.js
+      - run: node --check cloudflare/worker.js
       - run: npm run build
