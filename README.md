@@ -33,7 +33,7 @@ No subas `local.settings.json` ni claves a GitHub. Está excluido mediante .giti
 - En **Function App → Settings → Environment variables**, configura:
   - `SPEECH_KEY`: clave del recurso Speech.
   - `SPEECH_REGION`: región real del recurso, por ejemplo `eastus` si corresponde.
-  - `ALLOWED_ORIGIN`: origen HTTPS exacto del frontend.
+  - `ALLOWED_ORIGINS`: lista de orígenes permitidos separados por comas (por ejemplo, el dominio web y `https://appassets.androidplatform.net`).
 - Configura un proxy HTTPS para que el frontend pueda acceder a las rutas `/api/voices` y `/api/speech` de Azure Functions, o ajusta el destino de API antes de publicar.
 - Activa HTTPS y restringe CORS al dominio real.
 
