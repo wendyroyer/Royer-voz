@@ -1,203 +1,152 @@
-import * as tts from '@jtsage/piper-tts-web';
-
 const $ = (id) => document.getElementById(id);
 const textInput = $('text-input');
 const voiceSelect = $('voice-select');
-const downloadButton = $('download-model');
 const generateButton = $('generate');
 const statusEl = $('status');
-const progressWrap = $('progress-wrap');
-const progressBar = $('progress-bar');
 const audioPlayer = $('audio-player');
 const audioPanel = $('audio-panel');
-
-let voiceCatalog = [];
-let voiceById = new Map();
-let storedVoices = [];
+let voices = [];
 let currentBlob = null;
 let currentUrl = null;
+let currentExtension = 'mp3';
+let currentVoiceName = '';
 
-function status(message, type = '') {
+function setStatus(message, kind = '') {
   statusEl.textContent = message;
-  statusEl.className = 'status ' + type;
+  statusEl.className = 'status ' + kind;
 }
-
-const fileReader = new tts.CachedFileReader({
-  progress: (progress) => {
-    if (progress?.total) {
-      const percent = Math.max(0, Math.min(100, progress.loaded / progress.total * 100));
-      progressBar.style.width = percent.toFixed(1) + '%';
-      status('Descargando voz: ' + Math.round(percent) + '%');
-    }
-  }
-});
-
-async function readStoredVoices() {
-  try {
-    const stored = await fileReader.list();
-    return Array.isArray(stored) ? stored : [];
-  } catch {
-    return [];
-  }
+function escapeText(value) {
+  return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
 }
-
-function selectedVoice() {
-  return voiceSelect.value;
+function updateControls() {
+  $('char-count').textContent = textInput.value.length + ' / 5000';
+  generateButton.disabled = !textInput.value.trim() || !voiceSelect.value || textInput.value.length > 5000;
 }
-
-function refreshModelState() {
-  const id = selectedVoice();
-  const voice = voiceById.get(id);
-  const downloaded = storedVoices.includes(id);
-
-  $('model-title').textContent = voice ? 'Motor de voz · ' + voice.name : 'Motor de voz';
-  $('model-status').textContent = downloaded
-    ? 'Esta voz está descargada y lista para utilizarse en este dispositivo.'
-    : 'Descarga esta voz una vez para generar audio, incluso sin conexión.';
-
-  downloadButton.disabled = !id || downloaded;
-  downloadButton.textContent = downloaded ? 'Voz descargada' : 'Descargar voz';
-  generateButton.disabled = !id || !downloaded || !textInput.value.trim();
+function updateSlider(id, suffix, divisor = 1) {
+  const input = $(id);
+  const render = () => $(id + '-value').textContent = (Number(input.value) / divisor) + suffix;
+  input.addEventListener('input', render);
+  render();
 }
-
-function voiceLabel(voice) {
-  const language = voice.language?.name_english || voice.language?.name_native || 'Español';
-  const region = voice.language?.country_english || voice.language?.region || '';
-  return [voice.name || voice.key, language, region, voice.quality].filter(Boolean).join(' · ');
-}
+updateSlider('rate', '%');
+updateSlider('pitch', ' st');
+updateSlider('volume', '%');
 
 async function loadVoices() {
+  voiceSelect.disabled = true;
+  $('voice-detail').textContent = 'Consultando el catálogo de voces de Azure…';
+  setStatus('Cargando voces disponibles…');
   try {
-    status('Cargando catálogo multilingüe…');
-
-    // Catálogo local verificado contra los modelos publicados de Piper.
-    // Se conservan las siete voces españolas que ya funcionan.
-    voiceCatalog = [
-      { key: 'es_ES-carlfm-x_low', name: 'carlfm', language: { code: 'es_ES', name_english: 'Spanish', name_native: 'Español', country_english: 'España' }, quality: 'x_low' },
-      { key: 'es_ES-davefx-medium', name: 'davefx', language: { code: 'es_ES', name_english: 'Spanish', name_native: 'Español', country_english: 'España' }, quality: 'medium' },
-      { key: 'es_ES-mls_10246-low', name: 'mls_10246', language: { code: 'es_ES', name_english: 'Spanish', name_native: 'Español', country_english: 'España' }, quality: 'low' },
-      { key: 'es_ES-mls_9972-low', name: 'mls_9972', language: { code: 'es_ES', name_english: 'Spanish', name_native: 'Español', country_english: 'España' }, quality: 'low' },
-      { key: 'es_ES-sharvard-medium', name: 'sharvard', language: { code: 'es_ES', name_english: 'Spanish', name_native: 'Español', country_english: 'España' }, quality: 'medium' },
-      { key: 'es_MX-ald-medium', name: 'ald', language: { code: 'es_MX', name_english: 'Spanish', name_native: 'Español', country_english: 'México' }, quality: 'medium' },
-      { key: 'es_MX-claude-high', name: 'claude', language: { code: 'es_MX', name_english: 'Spanish', name_native: 'Español', country_english: 'México' }, quality: 'high' },
-
-      { key: 'en_US-lessac-medium', name: 'lessac', language: { code: 'en_US', name_english: 'English', name_native: 'English', country_english: 'Estados Unidos' }, quality: 'medium' },
-      { key: 'en_GB-alba-medium', name: 'alba', language: { code: 'en_GB', name_english: 'English', name_native: 'English', country_english: 'Reino Unido' }, quality: 'medium' },
-      { key: 'fr_FR-siwis-medium', name: 'siwis', language: { code: 'fr_FR', name_english: 'French', name_native: 'Français', country_english: 'Francia' }, quality: 'medium' },
-      { key: 'de_DE-thorsten-medium', name: 'thorsten', language: { code: 'de_DE', name_english: 'German', name_native: 'Deutsch', country_english: 'Alemania' }, quality: 'medium' },
-      { key: 'it_IT-paola-medium', name: 'paola', language: { code: 'it_IT', name_english: 'Italian', name_native: 'Italiano', country_english: 'Italia' }, quality: 'medium' },
-      { key: 'pt_BR-faber-medium', name: 'faber', language: { code: 'pt_BR', name_english: 'Portuguese', name_native: 'Português', country_english: 'Brasil' }, quality: 'medium' },
-      { key: 'pt_PT-tugão-medium', name: 'tugão', language: { code: 'pt_PT', name_english: 'Portuguese', name_native: 'Português', country_english: 'Portugal' }, quality: 'medium' },
-      { key: 'nl_NL-mls-medium', name: 'mls', language: { code: 'nl_NL', name_english: 'Dutch', name_native: 'Nederlands', country_english: 'Países Bajos' }, quality: 'medium' },
-      { key: 'ar_JO-kareem-medium', name: 'kareem', language: { code: 'ar_JO', name_english: 'Arabic', name_native: 'العربية', country_english: 'Jordania' }, quality: 'medium' },
-      { key: 'zh_CN-huayan-medium', name: 'huayan', language: { code: 'zh_CN', name_english: 'Chinese', name_native: '简体中文', country_english: 'China' }, quality: 'medium' },
-      { key: 'ru_RU-denis-medium', name: 'denis', language: { code: 'ru_RU', name_english: 'Russian', name_native: 'Русский', country_english: 'Rusia' }, quality: 'medium' }
-    ];
-
-    storedVoices = await readStoredVoices();
-    voiceById = new Map(voiceCatalog.map(voice => [voice.key, voice]));
+    const response = await fetch('/api/voices', { headers: { Accept: 'application/json' } });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'No se pudo consultar el catálogo.');
+    voices = (data.voices || []).filter(v => /^es[-_]/i.test(v.Locale || ''));
+    if (!voices.length) throw new Error('Azure no devolvió voces en español para este recurso.');
+    const preferred = ['es-DO-EmilioNeural','es-DO-RamonaNeural','es-MX-CecilioNeural','es-MX-GerardoNeural','es-MX-BeatrizNeural','es-MX-LucianoNeural'];
+    voices.sort((a,b) => {
+      const ai = preferred.indexOf(a.ShortName), bi = preferred.indexOf(b.ShortName);
+      if (ai >= 0 || bi >= 0) return (ai < 0 ? 999 : ai) - (bi < 0 ? 999 : bi);
+      return (a.Locale || '').localeCompare(b.Locale || '') || (a.Gender || '').localeCompare(b.Gender || '');
+    });
     voiceSelect.innerHTML = '';
-
-    for (const voice of voiceCatalog) {
+    for (const voice of voices) {
       const option = document.createElement('option');
-      option.value = voice.key;
-      option.textContent = voiceLabel(voice);
+      option.value = voice.ShortName;
+      option.textContent = voice.DisplayName + ' · ' + voice.Locale + ' · ' + (voice.Gender === 'Female' ? 'Femenina' : voice.Gender === 'Male' ? 'Masculina' : voice.Gender);
       voiceSelect.append(option);
     }
-
     voiceSelect.disabled = false;
-    status('Hay ' + voiceCatalog.length + ' voces en varios idiomas. Selecciona una para descargarla.', 'success');
-    refreshModelState();
+    updateVoiceDetail();
+    setStatus(voices.length + ' voces en español disponibles. Elige la que prefieras.', 'success');
+    updateControls();
   } catch (error) {
-    status('No se pudo preparar el catálogo: ' + error.message, 'error');
-    $('model-status').textContent = 'No se pudo preparar el catálogo de voces.';
+    $('voice-detail').textContent = 'No fue posible cargar el catálogo.';
+    setStatus(error.message + ' Comprueba la configuración del servidor Azure.', 'error');
   }
 }
-voiceSelect.addEventListener('change', refreshModelState);
-textInput.addEventListener('input', () => {
-  $('char-count').textContent = textInput.value.length + ' / 5000';
-  refreshModelState();
-});
+function updateVoiceDetail() {
+  const voice = voices.find(v => v.ShortName === voiceSelect.value);
+  if (!voice) return;
+  currentVoiceName = voice.DisplayName;
+  const styles = Array.isArray(voice.StyleList) && voice.StyleList.length ? ' · Estilos: ' + voice.StyleList.slice(0,5).join(', ') : '';
+  $('voice-detail').textContent = voice.Locale + ' · ' + (voice.Gender === 'Female' ? 'Voz femenina' : 'Voz masculina') + styles;
+}
+voiceSelect.addEventListener('change', updateVoiceDetail);
+$('refresh-voices').addEventListener('click', loadVoices);
+textInput.addEventListener('input', updateControls);
+$('clear-text').addEventListener('click', () => { textInput.value = ''; updateControls(); textInput.focus(); });
 
-$('clear-text').addEventListener('click', () => {
-  textInput.value = '';
-  $('char-count').textContent = '0 / 5000';
-  refreshModelState();
-  textInput.focus();
-});
-
-downloadButton.addEventListener('click', async () => {
-  const id = selectedVoice();
-  if (!id) return;
-  downloadButton.disabled = true;
-  progressWrap.hidden = false;
-  progressBar.style.width = '0%';
-  status('Descargando el paquete de voz. Mantén esta pantalla abierta…');
-  try {
-    // Esta versión de la biblioteca expone CachedFileReader, no tts.download/stored.
-    // Cargar ambos archivos fuerza la descarga y el guardado en el almacenamiento local.
-    await fileReader.loadVoice(id, true);
-    await fileReader.loadVoice(id);
-    storedVoices = await readStoredVoices();
-    if (!storedVoices.includes(id)) {
-      throw new Error('El navegador descargó la voz, pero no pudo confirmarla en el almacenamiento local.');
-    }
-    progressBar.style.width = '100%';
-    status('Voz descargada y guardada. Ya puedes generar audio.', 'success');
-    refreshModelState();
-  } catch (error) {
-    status('Falló la descarga: ' + error.message, 'error');
-    downloadButton.disabled = false;
-  }
-});
+function addHistory(text, voice, format) {
+  const items = JSON.parse(localStorage.getItem('royer-voz-history') || '[]');
+  items.unshift({ text: text.slice(0,100), voice, format, date: new Date().toLocaleString('es-DO') });
+  localStorage.setItem('royer-voz-history', JSON.stringify(items.slice(0,5)));
+  renderHistory();
+}
+function renderHistory() {
+  const items = JSON.parse(localStorage.getItem('royer-voz-history') || '[]');
+  $('history-panel').hidden = !items.length;
+  $('history-list').innerHTML = items.map(item => '<li><span>' + escapeText(item.text) + '</span><small>' + escapeText(item.voice) + ' · ' + escapeText(item.format.toUpperCase()) + ' · ' + escapeText(item.date) + '</small></li>').join('');
+}
 
 generateButton.addEventListener('click', async () => {
   const text = textInput.value.trim();
-  const id = selectedVoice();
-  if (!text || !id) return;
+  if (!text || !voiceSelect.value) return;
   generateButton.disabled = true;
-  status('Generando audio en este dispositivo…');
+  generateButton.innerHTML = '<span>◌</span> Generando…';
+  setStatus('Azure está generando tu audio. Esto puede tardar unos segundos…');
   try {
-    const wav = await tts.predict({ text, voiceId: id });
-    currentBlob = wav instanceof Blob ? wav : new Blob([wav], { type: 'audio/wav' });
+    const format = $('format').value;
+    const payload = {
+      text,
+      voice: voiceSelect.value,
+      rate: Number($('rate').value),
+      pitch: Number($('pitch').value),
+      volume: Number($('volume').value),
+      format
+    };
+    const response = await fetch('/api/speech', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'audio/*, application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (!response.ok) {
+      let message = 'Azure no pudo generar el audio.';
+      try { const data = await response.json(); message = data.error || message; } catch {}
+      throw new Error(message);
+    }
+    currentBlob = await response.blob();
+    currentExtension = format;
     if (currentUrl) URL.revokeObjectURL(currentUrl);
     currentUrl = URL.createObjectURL(currentBlob);
     audioPlayer.src = currentUrl;
     audioPanel.hidden = false;
-    status('Audio generado correctamente. Puedes escucharlo o guardarlo.', 'success');
+    $('audio-info').textContent = currentVoiceName + ' · ' + format.toUpperCase() + ' · ' + (currentBlob.size / 1024).toFixed(1) + ' KB';
+    addHistory(text, currentVoiceName, format);
+    setStatus('¡Audio generado! Puedes escucharlo, descargarlo o compartirlo.', 'success');
+    audioPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   } catch (error) {
-    status('No se pudo generar el audio: ' + error.message, 'error');
+    setStatus(error.message, 'error');
   } finally {
-    refreshModelState();
+    generateButton.innerHTML = '<span>♫</span> Generar audio';
+    updateControls();
   }
 });
-
 $('save-audio').addEventListener('click', () => {
-  if (!currentBlob) return;
+  if (!currentBlob || !currentUrl) return;
   const link = document.createElement('a');
   link.href = currentUrl;
-  link.download = 'royer-voz-' + new Date().toISOString().slice(0,10) + '.wav';
-  document.body.append(link);
-  link.click();
-  link.remove();
+  link.download = 'royer-voz-' + new Date().toISOString().slice(0,10) + '.' + currentExtension;
+  document.body.append(link); link.click(); link.remove();
 });
-
 $('share-audio').addEventListener('click', async () => {
   if (!currentBlob) return;
-  const file = new File([currentBlob], 'royer-voz.wav', { type: 'audio/wav' });
+  const mime = currentExtension === 'wav' ? 'audio/wav' : 'audio/mpeg';
+  const file = new File([currentBlob], 'royer-voz.' + currentExtension, { type: mime });
   try {
-    if (navigator.canShare?.({ files: [file] }) && navigator.share) {
-      await navigator.share({ files: [file], title: 'Audio creado con Royer Voz' });
-    } else {
-      status('Tu navegador no permite compartir el archivo directamente. Primero pulsa “Guardar audio WAV”.', 'error');
-    }
-  } catch (error) {
-    if (error.name !== 'AbortError') status('No se pudo compartir: ' + error.message, 'error');
-  }
+    if (navigator.share && navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: 'Audio creado con Royer Voz' });
+    else setStatus('Este navegador no admite compartir archivos directamente. Descarga el audio primero.', 'error');
+  } catch (error) { if (error.name !== 'AbortError') setStatus('No se pudo compartir: ' + error.message, 'error'); }
 });
-
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
-}
-
+if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+renderHistory();
 loadVoices();
