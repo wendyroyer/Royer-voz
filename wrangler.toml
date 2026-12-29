@@ -1,0 +1,12 @@
+name = "royervoz-api-2026-wr"
+main = "cloudflare/worker.js"
+compatibility_date = "2026-12-29"
+workers_dev = true
+
+[[ratelimits]]
+name = "SPEECH_RATE_LIMITER"
+namespace_id = "2026122901"
+
+  [ratelimits.simple]
+  limit = 10
+  period = 60
