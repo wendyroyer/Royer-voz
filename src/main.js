@@ -1,3 +1,5 @@
+const API_BASE = (window.ROYER_API_BASE_URL || '').replace(/\\/$/, '');
+const apiUrl = (path) => API_BASE + path;
 const $ = (id) => document.getElementById(id);
 const textInput = $('text-input');
 const voiceSelect = $('voice-select');
@@ -37,7 +39,7 @@ async function loadVoices() {
   $('voice-detail').textContent = 'Consultando el catálogo de voces de Azure…';
   setStatus('Cargando voces disponibles…');
   try {
-    const response = await fetch('/api/voices', { headers: { Accept: 'application/json' } });
+    const response = await fetch(apiUrl('/api/voices'), { headers: { Accept: 'application/json' } });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'No se pudo consultar el catálogo.');
     voices = (data.voices || []).filter(v => /^es[-_]/i.test(v.Locale || ''));
@@ -104,7 +106,7 @@ generateButton.addEventListener('click', async () => {
       volume: Number($('volume').value),
       format
     };
-    const response = await fetch('/api/speech', {
+    const response = await fetch(apiUrl('/api/speech'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'audio/*, application/json' },
       body: JSON.stringify(payload)
