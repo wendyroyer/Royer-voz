@@ -6,7 +6,7 @@ const OUTPUTS = {
   wav: 'riff-24khz-16bit-mono-pcm'
 };
 const corsHeaders = () => ({
-  'Access-Control-Allow-Origin': process.env.ALLOWED_ORIGIN || '*',
+  ...(process.env.ALLOWED_ORIGIN ? { 'Access-Control-Allow-Origin': process.env.ALLOWED_ORIGIN } : {}),
   'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type,Accept'
 });
